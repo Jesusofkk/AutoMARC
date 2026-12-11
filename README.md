@@ -1,4 +1,4 @@
-# MARC Scanner
+# AutoMARC
 
 Aplicativo open source para identificar livros pelo código de barras (ISBN) ou pela capa com visão computacional e gerar registros MARC 21 a partir do cruzamento de várias bases bibliográficas.
 
