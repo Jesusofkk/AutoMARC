@@ -1,0 +1,48 @@
+// Reexportacao direta dos contratos compartilhados de packages/rtc-barcode.
+// Nenhuma interface de contrato e redefinida aqui.
+
+export type {
+  Locale,
+  HealthResponse,
+  EncodingDetection,
+  CatalogLookupRequest,
+  MarcFieldProvenance,
+  CatalogLookupResponse,
+  BatchItemRequest,
+  BatchItemResponse,
+  BatchExportRequest,
+  SignalingMessageType,
+  SignalingMessage,
+  JoinPayload,
+  IsbnPayload,
+  PhotoPayload,
+} from "../../../../packages/rtc-barcode/src/types";
+
+export {
+  stripIsbn,
+  isValidIsbn10,
+  isValidIsbn13,
+  isValidEan13,
+  hasBookPrefix,
+  isbn10To13,
+  isbn13To10,
+  formatIsbn13,
+  formatIsbn10,
+  normalizeIsbn,
+  toIsbnPayload,
+  validateIsbnInput,
+  loadZxingReader,
+  decodeImageDataWithZxing,
+  decodeBlobWithZxing,
+  listVideoInputDevices,
+  WebcamBarcodeScanner,
+  type NormalizeIsbnOptions,
+  type NormalizedIsbn,
+  type IsbnValidationResult,
+  type SupportedBarcodeFormat,
+  type BarcodeEngineName,
+  type ScannerStatus,
+  type BarcodeDetection,
+  type CameraDeviceInfo,
+  type WebcamScannerOptions,
+} from "../../../../packages/rtc-barcode/src/barcode/index";

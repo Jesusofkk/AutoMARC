@@ -1,0 +1,87 @@
+"""Pipeline de visão computacional do MARC Scanner (Barcode -> OCR -> VLM)."""
+
+from app.vision.analyze import (
+    VisionAnalyzeResponse,
+    VisionStage,
+    analyze_cover_image,
+    create_vlm_adapter,
+    decode_barcodes_with_zxing,
+    normalize_isbn_candidates,
+)
+from app.vision.gemini_adapter import GeminiVlmAdapter
+from app.vision.ocr import (
+    OcrBox,
+    OcrQuery,
+    OcrResult,
+    RapidOcrEngine,
+    extract_book_query_from_boxes,
+    extract_isbns_from_text,
+)
+from app.vision.ollama_adapter import OllamaVlmAdapter
+from app.vision.openai_adapter import OpenAiVlmAdapter
+from app.vision.preprocess import (
+    InvalidImageError,
+    PreprocessConfig,
+    PreprocessResult,
+    apply_clahe,
+    compute_laplacian_variance,
+    detect_mime_type,
+    preprocess_image,
+)
+from app.vision.vlm_adapter import (
+    KEYRING_SERVICE,
+    VlmAdapter,
+    VlmConfigurationError,
+    VlmConnectionStatus,
+    VlmError,
+    VlmMetadata,
+    VlmProviderId,
+    VlmResponseError,
+    VlmTimeoutError,
+    delete_vlm_api_key,
+    has_vlm_api_key,
+    normalize_provider_name,
+    parse_vlm_json_response,
+    resolve_vlm_api_key,
+    store_vlm_api_key,
+)
+
+__all__ = [
+    "KEYRING_SERVICE",
+    "GeminiVlmAdapter",
+    "InvalidImageError",
+    "OcrBox",
+    "OcrQuery",
+    "OcrResult",
+    "OllamaVlmAdapter",
+    "OpenAiVlmAdapter",
+    "PreprocessConfig",
+    "PreprocessResult",
+    "RapidOcrEngine",
+    "VisionAnalyzeResponse",
+    "VisionStage",
+    "VlmAdapter",
+    "VlmConfigurationError",
+    "VlmConnectionStatus",
+    "VlmError",
+    "VlmMetadata",
+    "VlmProviderId",
+    "VlmResponseError",
+    "VlmTimeoutError",
+    "analyze_cover_image",
+    "apply_clahe",
+    "compute_laplacian_variance",
+    "create_vlm_adapter",
+    "decode_barcodes_with_zxing",
+    "delete_vlm_api_key",
+    "detect_mime_type",
+    "extract_book_query_from_boxes",
+    "extract_isbns_from_text",
+    "has_vlm_api_key",
+    "normalize_isbn_candidates",
+    "normalize_provider_name",
+    "parse_vlm_json_response",
+    "preprocess_image",
+    "resolve_vlm_api_key",
+    "store_vlm_api_key",
+]

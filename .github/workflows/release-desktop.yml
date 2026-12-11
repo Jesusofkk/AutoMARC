@@ -1,0 +1,111 @@
+name: Publicar instaladores do desktop
+
+'on':
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Empacotar para ${{ matrix.runner }}
+    if: github.event.deleted == false
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundles: nsis,msi
+          - runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            bundles: appimage,deb
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Instalar dependências nativas do Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev libfuse2 patchelf xdg-utils yaz
+      - name: Instalar dependências do workspace
+        run: pnpm install --frozen-lockfile
+      - name: Empacotar o sidecar Python
+        shell: pwsh
+        run: ./backend/scripts/package_sidecar.ps1 -TargetTriple '${{ matrix.target }}'
+      - name: Gerar instaladores com Tauri
+        shell: bash
+        working-directory: apps/desktop
+        env:
+          TARGET: ${{ matrix.target }}
+          BUNDLES: ${{ matrix.bundles }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          config="$RUNNER_TEMP/tauri-release.json"
+          printf '{"version":"%s"}\n' "$version" > "$config"
+          pnpm exec tauri build --target "$TARGET" --bundles "$BUNDLES" --config "$config"
+      - name: Enviar instaladores para o job de publicação
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.target }}
+          path: |
+            target/${{ matrix.target }}/release/bundle/nsis/*.exe
+            target/${{ matrix.target }}/release/bundle/msi/*.msi
+            target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
+            target/${{ matrix.target }}/release/bundle/deb/*.deb
+          if-no-files-found: error
+
+  publish:
+    name: Anexar instaladores à release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          path: instaladores
+          merge-multiple: true
+      - name: Publicar no GitHub Releases
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s globstar nullglob
+          instaladores=()
+          for formato in exe msi AppImage deb; do
+            arquivos=(instaladores/**/*."$formato")
+            if (( ${#arquivos[@]} == 0 )); then
+              printf 'Instalador .%s ausente nos artefatos.\n' "$formato" >&2
+              exit 1
+            fi
+            instaladores+=("${arquivos[@]}")
+          done
+
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${instaladores[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${instaladores[@]}" \
+              --verify-tag --generate-notes --title "MARC Scanner $GITHUB_REF_NAME"
+          fi

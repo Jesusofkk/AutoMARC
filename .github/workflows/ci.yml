@@ -1,0 +1,94 @@
+name: Verificação contínua
+
+'on':
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  typescript:
+    name: TypeScript
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - name: Instalar dependências do workspace
+        run: pnpm install --frozen-lockfile
+      - name: Executar ESLint
+        run: |
+          lint_dir="$RUNNER_TEMP/marc-scanner-eslint"
+          mkdir -p "$lint_dir"
+          npm install --prefix "$lint_dir" --no-audit --no-fund eslint@9 typescript-eslint@8 eslint-plugin-react-hooks@5
+          cat > "$lint_dir/eslint.config.mjs" <<'EOF'
+          import tseslint from 'typescript-eslint';
+          import reactHooks from 'eslint-plugin-react-hooks';
+
+          const ignores = { ignores: ['**/node_modules/**', '**/dist/**', '**/src-tauri/**'] };
+          export default [ignores].concat(tseslint.configs.recommended, [
+            {
+              files: ['**/*.tsx'],
+              plugins: { 'react-hooks': reactHooks },
+              rules: reactHooks.configs.recommended.rules,
+            },
+          ]);
+          EOF
+          "$lint_dir/node_modules/.bin/eslint" --config "$lint_dir/eslint.config.mjs" \
+            'apps/**/*.{ts,tsx}' 'packages/**/*.{ts,tsx}'
+      - name: Verificar tipos nos workspaces web e compartilhados
+        run: pnpm --recursive --filter '!@marc-scanner/desktop' run typecheck
+      - name: Verificar tipos do desktop
+        working-directory: apps/desktop
+        run: |
+          # Preserva as opções do app e corrige a configuração legada apenas no runner.
+          config_ci=$(mktemp --suffix=.json .tsconfig-ci.XXXXXX)
+          trap 'rm -f "$config_ci"' EXIT
+          node --input-type=module - "$config_ci" <<'EOF'
+          import { readFileSync, writeFileSync } from 'node:fs';
+
+          const config = JSON.parse(readFileSync('tsconfig.json', 'utf8'));
+          const options = config.compilerOptions;
+          // As declarações do qrcode.react 3 usam JSX global, removido no React 19.
+          options.skipLibCheck ??= true;
+          if (Object.hasOwn(options, 'noFallthroughCaseInSwitch')) {
+            options.noFallthroughCasesInSwitch = options.noFallthroughCaseInSwitch;
+            delete options.noFallthroughCaseInSwitch;
+            config.references = config.references?.filter(({ path }) => path !== './tsconfig.node.json');
+          }
+          writeFileSync(process.argv[2], JSON.stringify(config));
+          EOF
+          pnpm exec tsc --noEmit -p "$config_ci"
+      - name: Executar testes TypeScript
+        run: pnpm --recursive run test
+
+  python:
+    name: Python
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: '3.12'
+          cache-dependency-glob: backend/uv.lock
+      - name: Instalar dependências do backend e ferramentas da CI
+        run: |
+          uv sync --frozen --extra test
+          uv pip install 'ruff>=0.11,<1' 'mypy>=1.15,<2' 'rapidocr-onnxruntime==1.4.4' 'zxing-cpp>=2.2,<3' 'keyring>=25,<26'
+      - name: Executar Ruff
+        run: uv run --no-sync ruff check .
+      - name: Executar mypy
+        run: uv run --no-sync mypy app
+      - name: Executar testes Python
+        run: uv run --no-sync pytest

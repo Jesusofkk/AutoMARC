@@ -1,0 +1,59 @@
+name: Publicar câmera móvel no GitHub Pages
+
+'on':
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mobile-cam/**'
+      - 'packages/rtc-barcode/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/deploy-pages.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Gerar site estático
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - uses: actions/configure-pages@v5
+      - name: Instalar dependências do workspace
+        run: pnpm install --frozen-lockfile
+      - name: Compilar a câmera móvel com Vite
+        env:
+          VITE_SIGNALING_URL: ${{ vars.VITE_SIGNALING_URL }}
+        run: pnpm --filter @marc-scanner/mobile-cam run build
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: apps/mobile-cam/dist
+
+  deploy:
+    name: Publicar no GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publicacao.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: publicacao
