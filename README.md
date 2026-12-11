@@ -1,22 +1,22 @@
 # MARC Scanner
 
-Aplicativo open source de identificação de livros (por código de barras/ISBN ou capa via visão computacional) e geração automatizada de registros **MARC 21** a partir do cruzamento de múltiplas bases bibliográficas.
+Aplicativo open source para identificar livros pelo código de barras (ISBN) ou pela capa com visão computacional e gerar registros MARC 21 a partir do cruzamento de várias bases bibliográficas.
 
 ## O que faz
 
-- Lê ISBN por código de barras na webcam local (`zxing-wasm`) ou pelo celular pareado (GitHub Pages + WebRTC).
-- Consulta catálogos em paralelo (Z39.50, SRU, REST) e mescla registros MARC 21 por autoridade, preservando consistência AACR2 vs. RDA.
-- Exibe revisor visual com origem (procedência) de cada campo e alternativas de outras bases.
-- Exporta registros unitários ou em lote nos formatos `.mrc` (ISO 2709), `.xml` (MARCXML) e `.mrk` (MarcEdit).
-- Pipeline de visão opcional para capas sem código de barras: pré-processamento → RapidOCR (CPU) → VLM (Gemini / OpenAI-compatible / Ollama).
+- Lê o ISBN pelo código de barras na webcam local (`zxing-wasm`) ou usando um celular pareado via GitHub Pages e WebRTC.
+- Consulta catálogos em paralelo (Z39.50, SRU e REST) e mescla os registros MARC 21 por autoridade, mantendo a consistência entre AACR2 e RDA.
+- Mostra um revisor visual com a procedência de cada campo e as alternativas vindas de outras bases.
+- Exporta registros individuais ou em lote nos formatos `.mrc` (ISO 2709), `.xml` (MARCXML) e `.mrk` (MarcEdit).
+- Inclui um pipeline opcional de visão computacional para capas sem código de barras, passando por pré-processamento, RapidOCR em CPU e VLM (Gemini, APIs compatíveis com OpenAI ou Ollama).
 
-## Arquitetura (resumo)
+## Arquitetura
 
 | Camada | Tecnologia |
 |---|---|
 | Casca desktop | Tauri v2 (Rust mínima) + React 19 + TypeScript + Vite + Tailwind + shadcn/ui |
 | App móvel | Página web estática (React/TS + Vite) para GitHub Pages (HTTPS) |
-| Sinalização | Cloudflare Worker + Durable Objects (handshake WebRTC + fallback WS) |
+| Sinalização | Cloudflare Worker e Durable Objects (handshake WebRTC e fallback WS) |
 | Sidecar local | Python 3.12+ FastAPI + uvicorn + pymarc + SQLite (`uv`) |
 | Código de barras | `zxing-wasm` (front) / `zxing-cpp` (fallback Python) |
 | OCR | `rapidocr-onnxruntime` (CPU) + `Pillow`/`opencv-python-headless` |
@@ -28,9 +28,9 @@ Aplicativo open source de identificação de livros (por código de barras/ISBN 
 marc-scanner/
 ├── apps/
 │   ├── desktop/              # Tauri v2 + React (scanner, revisor MARC, fila em lote)
-│   │   └── src-tauri/        # Casca Rust: sidecar Python, porta efemera, keyring, diálogos
+│   │   └── src-tauri/        # Casca Rust: sidecar Python, porta efêmera, keyring, diálogos
 │   ├── mobile-cam/           # App web estático (GitHub Pages, câmera do celular)
-│   └── signaling-worker/     # Cloudflare Worker + Durable Object (WebRTC signaling)
+│   └── signaling-worker/     # Cloudflare Worker e Durable Object (WebRTC signaling)
 ├── packages/
 │   └── rtc-barcode/          # Lib TS compartilhada (WebRTC P2P + zxing-wasm + contratos TS)
 ├── backend/
@@ -49,86 +49,77 @@ marc-scanner/
 
 ## Requisitos
 
-- **Node.js** 20+ e **pnpm** (frontend)
-- **Python** 3.12+ e **uv** (backend sidecar)
-- **Rust** + **cargo** (apenas para build local do Tauri; opcional para desenvolvimento Python/TS)
-- **Git**
+- Node.js 20+ e pnpm (frontend)
+- Python 3.12+ e `uv` (backend sidecar)
+- Rust e `cargo` (necessários apenas para o build local do Tauri; opcionais se você for trabalhar só em Python ou TypeScript)
+- Git
 
-## Setup
+## Setup rápido
 
-### 1. Clone e dependências
+O jeito mais rápido de colocar tudo para rodar:
 
 ```bash
+# 1. Clone
 git clone https://github.com/Jesusofkk/AutoMARC.git
 cd AutoMARC
 
-# Backend Python (uv)
+# 2. Backend (Python)
 cd backend && uv sync
 
-# Frontend/JS (pnpm)
+# 3. Frontend (JS)
 cd .. && pnpm install
+
+# 4. Inicie o sidecar Python
+cd backend && uv run uvicorn app.api.main:app --host 127.0.0.1 --port 0
+
+# 5. Em outro terminal, inicie o desktop
+cd apps/desktop && pnpm run dev
 ```
 
-> No Windows, o `pnpm install` pode encerrar com `ERR_PNPM_IGNORED_BUILDS` (esbuild, sharp, workerd). Isso não bloqueia testes Python nem o build Vite. Para habilitar build nativo JS: `pnpm approve-builds`.
+> No Windows, o `pnpm install` pode encerrar com `ERR_PNPM_IGNORED_BUILDS` (`esbuild`, `sharp`, `workerd`). Isso não impede os testes em Python nem o build do Vite. Se quiser habilitar os builds nativos em JS, rode `pnpm approve-builds`.
 
-### 2. Variáveis de ambiente (opcional)
+> O build local do Tauri exige a toolchain Rust (`cargo`). Se não tiver, o empacotamento fica por conta do CI/CD (`release-desktop.yml`).
 
-Crie `.env` na raiz do backend se desejar:
+### Variáveis de ambiente (opcional)
+
+Se precisar configurar chaves localmente, crie um arquivo `.env` na raiz da pasta `backend`:
 
 ```env
 # Chave VLM apenas para desenvolvimento (produção use o keyring do SO via Tauri)
 GOOGLE_BOOKS_API_KEY=sua_chave_aqui
 ```
 
-> Chaves de VLM **não** trafegam pelo GitHub Pages nem pelo Cloudflare Worker. Em produção são armazenadas no cofre de credenciais do SO (Windows Credential Manager / Linux Secret Service) via `keyring` e plugin Tauri.
+> As chaves de VLM **não** trafegam pelo GitHub Pages nem pelo Cloudflare Worker. Em produção, ficam guardadas no cofre de credenciais do sistema operacional (Windows Credential Manager ou Linux Secret Service) via `keyring` e o plugin do Tauri.
 
-### 3. Executar o sidecar Python
+### App móvel (celular via GitHub Pages)
 
-```bash
-cd backend
-uv run uvicorn app.api.main:app --host 127.0.0.1 --port 0
-```
-
-O sidecar escuta estritamente em `127.0.0.1` (porta efemera) e exige o cabeçalho `X-Local-Token`.
-
-### 4. Executar o app desktop (Tauri)
-
-```bash
-cd apps/desktop
-pnpm run dev   # ou pnpm run build para build de produção
-```
-
-Requer toolchain Rust (`cargo`). Caso não tenha Rust instalado, o build do Tauri fica para o CI/CD (`release-desktop.yml`).
-
-### 5. App móvel (celular via GitHub Pages)
-
-O app `apps/mobile-cam` é estático e publicado no GitHub Pages via workflow `deploy-pages.yml`. Acesse a URL publicada, leia o QR Code exibido pelo desktop para pareamento via WebRTC (ou fallback WebSocket em redes com *AP Isolation*).
+O `apps/mobile-cam` é uma página estática publicada no GitHub Pages pelo workflow `deploy-pages.yml`. Abra a URL publicada no celular e escaneie o QR Code exibido no desktop para parear via WebRTC (com fallback para WebSocket em redes com *AP Isolation*).
 
 ## Uso
 
-1. **Ler ISBN**: aponte a webcam para o código de barras da capa ou digite o ISBN manualmente.
-2. **Consultar catálogos**: o app consulta em paralelo Z39.50 (BN, USP/Dedalus, Pergamum), SRU (Library of Congress) e REST (Open Library, Google Books, CBL/BrasilAPI).
-3. **Revisar MARC 21**: o revisor visual mostra cada campo com sua fonte de origem (`source_id`), se foi mesclado (`is_merged`) e alternativas de outras bases (`alternatives`).
-4. **Exportar**: baixe/copie o registro em `.mrc`, `.xml` ou `.mrk`, ou adicione à fila em lote para exportação consolidada.
-5. **Parear celular**: exiba o QR Code no desktop, aponte a câmera do celular para ler ISBN ou capturar a capa, o resultado volta via WebRTC P2P (ou relay WebSocket).
+1. Aponte a webcam para o código de barras da capa ou digite o ISBN manualmente.
+2. O app consulta os catálogos em paralelo: Z39.50 (BN, USP/Dedalus, Pergamum), SRU (Library of Congress) e REST (Open Library, Google Books, CBL/BrasilAPI).
+3. No revisor visual de MARC 21, confira cada campo com a fonte de origem (`source_id`), o marcador de mesclagem (`is_merged`) e as alternativas trazidas de outras bases (`alternatives`).
+4. Baixe ou copie o registro em `.mrc`, `.xml` ou `.mrk`, ou mande para a fila em lote para gerar uma exportação consolidada.
+5. Para usar o celular como leitor, exiba o QR Code no desktop e aponte a câmera do aparelho para o código de barras ou para a capa. O resultado volta para o computador por WebRTC P2P (ou via relay WebSocket).
 
 ## Segurança
 
-- Sidecar bind estrito em `127.0.0.1`, nunca `0.0.0.0`.
-- Porta efemera sorteada pelo Tauri.
-- Cabeçalho `X-Local-Token` exigido em toda requisição.
-- Validação de `Origin` (apenas origem Tauri).
-- Chaves VLM apenas no cofre de credenciais do SO (`keyring`); nunca no front nem no signaling worker.
+- O sidecar escuta estritamente em `127.0.0.1`, nunca em `0.0.0.0`.
+- A porta é efêmera e sorteada pelo Tauri.
+- Toda requisição precisa incluir o cabeçalho `X-Local-Token`.
+- O cabeçalho `Origin` é validado para aceitar somente a origem do Tauri.
+- As chaves de VLM ficam apenas no cofre de credenciais do sistema operacional (`keyring`), nunca no frontend nem no signaling worker.
 
 ## CI/CD
 
-- `ci.yml`: lint (ruff), typecheck (mypy/tsc) e testes (pytest + vitest) em push/PR.
-- `deploy-pages.yml`: build estático Vite de `apps/mobile-cam` e publicação no GitHub Pages (HTTPS).
-- `release-desktop.yml`: disparado por tag semântica (`v*.*.*`), matriz Windows (.exe/.msi) + Linux (.AppImage/.deb), PyInstaller do sidecar + build Tauri, anexado ao GitHub Release.
+- `ci.yml`: roda lint (`ruff`), typecheck (`mypy` e `tsc`) e testes (`pytest` e `vitest`) em pushes e pull requests.
+- `deploy-pages.yml`: gera o build estático do Vite para `apps/mobile-cam` e publica no GitHub Pages (HTTPS).
+- `release-desktop.yml`: dispara em tags semânticas (`v*.*.*`), gera o executável do sidecar com PyInstaller e compila o Tauri para Windows (`.exe`/`.msi`) e Linux (`.AppImage`/`.deb`), anexando os arquivos ao GitHub Release.
 
 ## Desenvolvimento
 
-Convenções e comandos em `AGENTS.md`; ledger de execução em `PROGRESS.md`.
+As convenções de código e comandos do repositório estão em `AGENTS.md`, e o ledger de execução fica em `PROGRESS.md`.
 
 ```bash
 # Backend
