@@ -1,0 +1,11 @@
+.orchestration/
+node_modules/
+.pnpm/
+dist/
+dist-tauri/
+target/
+.turbo/
+.venv/
+.env
+*.pyc
+__pycache__/
