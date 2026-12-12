@@ -52,3 +52,5 @@ O programa roda localmente no seu computador. A comunicação acontece apenas in
 ---
 
 AutoMARC — código aberto. Mais detalhes técnicos no repositório: github.com/Jesusofkk/AutoMARC
+
+## Esse projeto inteiro é vibecodado então não se surpreenda se tudo quebrar eventualmente
