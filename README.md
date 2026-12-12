@@ -1,4 +1,4 @@
-# MARC Scanner
+# AutoMARC
 
 Aplicativo open source para identificar livros pelo código de barras (ISBN) ou pela capa com visão computacional e gerar registros MARC 21 a partir do cruzamento de várias bases bibliográficas.
 
@@ -43,8 +43,6 @@ marc-scanner/
 │   └── tests/                # Testes (pytest) com fixtures MARC 21
 ├── .github/workflows/        # ci.yml, deploy-pages.yml, release-desktop.yml
 ├── pnpm-workspace.yaml
-├── AGENTS.md                 # Convenções de código e comandos
-└── PROGRESS.md               # Ledger de execução
 ```
 
 ## Requisitos
@@ -119,7 +117,7 @@ O `apps/mobile-cam` é uma página estática publicada no GitHub Pages pelo work
 
 ## Desenvolvimento
 
-As convenções de código e comandos do repositório estão em `AGENTS.md`, e o ledger de execução fica em `PROGRESS.md`.
+As convenções de código e comandos estão no próprio repositório (arquivos de fonte e scripts de CI/CD).
 
 ```bash
 # Backend
@@ -132,6 +130,15 @@ pnpm --filter apps/desktop run build
 pnpm --filter apps/mobile-cam run build
 pnpm --filter packages/rtc-barcode run typecheck
 ```
+
+## Instaladores prontos
+
+Não quer instalar dependências? Baixe os instaladores prontos da [release v1.0.0](https://github.com/Jesusofkk/AutoMARC/releases/tag/v1.0.0):
+
+- `AutoMARC-0.1.0-x64-setup.exe` (instalador NSIS para Windows)
+- `AutoMARC-0.1.0-x64-en-US.msi` (Windows Installer)
+
+Os instaladores incluem o sidecar Python empacotado, modelos ONNX do RapidOCR, yaz-client para Z39.50 e a interface desktop Tauri — não é preciso instalar Python, Node ou Rust manualmente.
 
 ## Licença
 
